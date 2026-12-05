@@ -107,11 +107,11 @@ class SoundEngine {
 
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 2650;
-      lp.Q.value = 0.5;
+      lp.frequency.value = 2050;
+      lp.Q.value = 0.4;
 
       const master = this.ctx.createGain();
-      master.gain.value = 0.58;
+      master.gain.value = 0.54;
       hp.connect(lp).connect(master).connect(this.ctx.destination);
       this.bgmBus = hp;
     }
@@ -236,14 +236,18 @@ class SoundEngine {
     osc.setPeriodicWave(wave);
     osc.frequency.setValueAtTime(freq, start);
 
+    const attackEnd = start + Math.min(0.022, duration * 0.28);
+    const sustainEnd = start + Math.max(attackEnd + 0.01, duration * 0.72);
+    const releaseEnd = start + duration + 0.032;
+
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(volume, start + 0.008);
-    gain.gain.setValueAtTime(volume * 0.78, start + duration * 0.68);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    gain.gain.linearRampToValueAtTime(volume, attackEnd);
+    gain.gain.linearRampToValueAtTime(volume * 0.72, sustainEnd);
+    gain.gain.exponentialRampToValueAtTime(0.0001, releaseEnd);
 
     osc.connect(gain).connect(this.bgmBus);
     osc.start(start);
-    osc.stop(start + duration + 0.015);
+    osc.stop(releaseEnd + 0.012);
   }
 
   _bgmTriNote(ctx, freq, start, duration, volume) {
@@ -253,14 +257,18 @@ class SoundEngine {
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, start);
 
+    const attackEnd = start + Math.min(0.024, duration * 0.3);
+    const sustainEnd = start + Math.max(attackEnd + 0.01, duration * 0.75);
+    const releaseEnd = start + duration + 0.035;
+
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(volume, start + 0.008);
-    gain.gain.setValueAtTime(volume * 0.82, start + duration * 0.72);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    gain.gain.linearRampToValueAtTime(volume, attackEnd);
+    gain.gain.linearRampToValueAtTime(volume * 0.76, sustainEnd);
+    gain.gain.exponentialRampToValueAtTime(0.0001, releaseEnd);
 
     osc.connect(gain).connect(this.bgmBus);
     osc.start(start);
-    osc.stop(start + duration + 0.015);
+    osc.stop(releaseEnd + 0.012);
   }
 
   _scheduleBgm() {
@@ -277,42 +285,27 @@ class SoundEngine {
       const idx = this.bgmStep % totalSteps;
       const t = this.bgmNextTime;
 
-      // 1. Lead Melody (25% pulse, bouncy staccato or held sustain '~')
+      // 1. Lead Melody (25% pulse, smooth warm sustain)
       const mToken = track.melody[idx];
       if (mToken && mToken !== '_' && mToken !== '~') {
         let holdSteps = 1;
         while (idx + holdSteps < totalSteps && track.melody[idx + holdSteps] === '~') {
           holdSteps += 1;
         }
-        const gate = holdSteps > 1 ? holdSteps * stepDur * 0.88 : stepDur * 0.68;
-        this._bgmPulseNote(this.ctx, this.pulse25Wave, noteToFreq(mToken), t, gate, 0.026);
+        const gate = holdSteps > 1 ? holdSteps * stepDur * 0.92 : stepDur * 0.82;
+        this._bgmPulseNote(this.ctx, this.pulse25Wave, noteToFreq(mToken), t, gate, 0.025);
       }
 
       // 2. Twinkling Harmony Arpeggio (12.5% pulse, whisper-soft)
       const aToken = track.arp[idx % track.arp.length];
       if (aToken && aToken !== '_') {
-        this._bgmPulseNote(this.ctx, this.pulse12Wave, noteToFreq(aToken), t, stepDur * 0.56, 0.012);
+        this._bgmPulseNote(this.ctx, this.pulse12Wave, noteToFreq(aToken), t, stepDur * 0.74, 0.011);
       }
 
-      // 3. Light Plucked Mid-Register Triangle Bass (zero sub-bass ear pressure!)
+      // 3. Smooth Warm Mid-Register Triangle Bass (no percussive pluck or shaker noise!)
       const bToken = track.bass[idx % track.bass.length];
       if (bToken && bToken !== '_') {
-        this._bgmTriNote(this.ctx, noteToFreq(bToken), t, stepDur * 0.45, 0.016);
-      }
-
-      // 4. Optional whisper-light Famicom off-beat hi-hat tick
-      if (track.shaker && idx % 2 === 1 && this.noiseBuffer) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffer;
-        const hp = this.ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.setValueAtTime(5200, t);
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.005, t);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
-        src.connect(hp).connect(g).connect(this.bgmBus);
-        src.start(t);
-        src.stop(t + 0.03);
+        this._bgmTriNote(this.ctx, noteToFreq(bToken), t, stepDur * 0.85, 0.015);
       }
 
       this.bgmNextTime += stepDur;
