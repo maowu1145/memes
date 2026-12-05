@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light" />
+    <meta name="theme-color" content="#E2E9F7" />
+    <title>100000个梗</title>
+    <script>
+      (function () {
+        var ua = navigator.userAgent || '';
+        var host = location.hostname || '';
+        var inFrame = false;
+        try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
+        var isToy =
+          inFrame ||
+          location.search.indexOf('toy=1') !== -1 ||
+          /BiliApp|BiliHarmony|bili(?:droid|ios)/i.test(ua) ||
+          /(^|\.)(bilibili\.com|bilibilitoy\.com|hdslb\.com|biligame\.com)$/i.test(host) ||
+          location.protocol === 'blob:' ||
+          !host;
+        if (isToy) {
+          document.documentElement.classList.add('is-toy-host');
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell is-home" id="app-shell">
+      <!-- Full-bleed mobile interactive world stage -->
+      <canvas id="orb-canvas"></canvas>
+
+      <!-- Bilibili Light-Mode Mobile Top Header -->
+      <header class="top-bar">
+        <div class="top-row">
+          <div class="brand">
+            <span class="brand-planet-badge" aria-hidden="true">
+              <span class="px-slot" data-px="planet"></span>
+            </span>
+            <span class="brand-text">抽象梗星球</span>
+          </div>
+          <div class="top-actions">
+            <button class="glass-pill home-back-pill" id="btn-home" type="button" title="返回主界面">
+              <span>主页</span>
+            </button>
+            <button class="glass-pill album-pill" id="btn-album" type="button" title="打开100000个梗图鉴">
+              <span class="px-slot" data-px="book"></span>
+              <span>梗图鉴</span>
+            </button>
+            <button class="glass-pill icon-pill ach-pill" id="btn-ach" type="button" aria-label="成就" title="成就殿堂">
+              <span class="px-slot" data-px="medal"></span>
+              <span class="pill-dot hidden" id="ach-dot"></span>
+            </button>
+            <button class="glass-pill icon-pill" id="btn-top-music" type="button" aria-label="背景音乐" title="切换背景音乐">
+              <span>♪</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sub-status-row">
+          <button class="glass-pill world-stage-pill" id="btn-world-stage" type="button" title="查看梗星球演化志 (Lv.0–11)">
+            <span class="ws-lv" id="ws-lv">LV.0</span>
+            <span class="ws-name" id="ws-name">生草荒星</span>
+            <span class="ws-bar"><i id="ws-bar-fill" style="width: 0%"></i></span>
+          </button>
+          <div class="sub-right-group">
+            <button class="glass-pill code-sub-pill" id="btn-top-lookup" type="button" title="输入梗编码召唤卡片">
+              <span>#搜梗</span>
+            </button>
+            <button class="glass-pill draws-pill" id="btn-resources" type="button" title="剩余探索次数 · 关注猫巫解锁无限">
+              <span id="coins-count">剩余 10 次</span>
+              <span class="pill-dot hidden" id="resources-dot"></span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Evolution level-up celebration toast -->
+      <div class="evo-banner hidden" id="evo-banner">世界进化</div>
+
+      <!-- Fixed 5-Rarity Floating Tarot Experience Cards (no outer box, no EXP text) -->
+      <div class="exp-bar-wrap" id="exp-card-bar-wrap">
+        <div class="exp-card-bar" id="exp-card-bar"></div>
+      </div>
+
+      <!-- REVEAL & UNIFIED ALBUM (图鉴) OVERLAY -->
+      <div class="gallery-overlay hidden" id="gallery-overlay">
+        <!-- Album Top Bar: Rarity Filters -->
+        <div class="gallery-top-bar hidden" id="gallery-top-bar">
+          <div class="gallery-top-filters" id="gallery-filters">
+            <button class="f-pill is-code-pill" id="btn-album-lookup" type="button"># 搜编码</button>
+            <button class="f-pill active" data-filter="ALL" type="button">全部</button>
+            <button class="f-pill" data-filter="FAV" type="button"><span class="px-slot" data-px="heartMini"></span> 收藏</button>
+            <button class="f-pill" data-filter="UR" type="button">UR</button>
+            <button class="f-pill" data-filter="SSR" type="button">SSR</button>
+            <button class="f-pill" data-filter="SR" type="button">SR</button>
+            <button class="f-pill" data-filter="R" type="button">R</button>
+            <button class="f-pill" data-filter="N" type="button">N</button>
+          </div>
+        </div>
+
+        <!-- 3D Carousel Stage -->
+        <div class="carousel-stage" id="carousel-stage"></div>
+
+        <!-- Unified Compact Grid directly beneath 3D Carousel in Album mode -->
+        <div class="backpack-grid-wrap hidden" id="backpack-grid-wrap">
+          <div class="backpack-grid" id="backpack-grid"></div>
+        </div>
+
+        <!-- Empty album message -->
+        <div class="gallery-empty hidden" id="gallery-empty">梗图鉴里还没有这类热梗卡片</div>
+
+        <!-- Bottom Action Bar (Back-to-World button in Album mode) -->
+        <div class="gallery-actions" id="gallery-actions">
+          <button class="album-back-btn hidden" id="btn-back-orb" type="button">返回世界</button>
+        </div>
+      </div>
+
+      <!-- ALBUM FULL-SIZE CARD ZOOM OVERLAY -->
+      <div class="card-zoom-overlay hidden" id="card-zoom-overlay">
+        <div class="card-zoom-slot" id="card-zoom-slot"></div>
+      </div>
+
+      <!-- WORLD EVOLUTION STAGE PREVIEW MODAL (Lv.0 -> Lv.11) -->
+      <div class="rank-backdrop hidden" id="world-modal">
+        <div class="rank-sheet">
+          <div class="rank-head">
+            <div class="rank-title"><span class="px-slot" data-px="planet"></span> 世界演化预览</div>
+            <button class="rank-close" id="btn-close-world" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="rank-list" id="world-stage-list"></div>
+        </div>
+      </div>
+
+      <!-- ACHIEVEMENTS MODAL (Awards Stardust Coins) -->
+      <div class="rank-backdrop hidden" id="ach-modal">
+        <div class="rank-sheet">
+          <div class="rank-head">
+            <div class="rank-title"><span class="px-slot" data-px="medal"></span> 成就殿堂</div>
+            <button class="rank-close" id="btn-close-ach" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="ach-summary-bar" id="ach-summary-bar"></div>
+          <div class="rank-list" id="ach-list"></div>
+        </div>
+      </div>
+
+      <!-- DRAW LIMIT & FOLLOW MAOWU +100 MODAL -->
+      <div class="rank-backdrop hidden" id="resource-modal">
+        <div class="rank-sheet">
+          <div class="rank-head">
+            <div class="rank-title">探索次数 · 关注与升级获取</div>
+            <button class="rank-close" id="btn-close-resource" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="res-passive-card" id="res-passive-card"></div>
+          <div class="rank-list" id="res-social-list"></div>
+          <div class="res-footnote">初始 10 次 · 关注猫巫 +100 次 · 星球每升 1 级 +16 次</div>
+        </div>
+      </div>
+
+      <!-- FULL TRIVIA DETAIL MODAL -->
+      <div class="rank-backdrop trivia-detail-backdrop hidden" id="trivia-detail-modal">
+        <div class="rank-sheet trivia-detail-sheet">
+          <div class="rank-head">
+            <div class="rank-title" id="trivia-detail-head-title">热梗百科详情</div>
+            <button class="rank-close" id="btn-close-trivia-detail" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="trivia-detail-body" id="trivia-detail-body"></div>
+        </div>
+      </div>
+
+      <!-- NEW PLAYER ONBOARDING GUIDE MODAL -->
+      <div class="rank-backdrop onboarding-backdrop hidden" id="onboarding-modal">
+        <div class="rank-sheet onboarding-sheet">
+          <div class="rank-head">
+            <div class="rank-title">欢迎来到 100000个梗</div>
+            <button class="rank-close" id="btn-close-onboarding" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="onboarding-list">
+            <div class="onboarding-item">
+              <div class="onboarding-badge">1</div>
+              <div class="onboarding-text">
+                <div class="onboarding-item-title">抽象梗星球 · 优先抽爆梗</div>
+                <div class="onboarding-item-desc">点击星球优先抽取大家最熟悉的顶流爆梗卡，喂养下方经验卡让「生草荒星」进化至「终极抽象宇宙」；关注猫巫立送 +100 次！</div>
+              </div>
+            </div>
+            <div class="onboarding-item">
+              <div class="onboarding-badge">2</div>
+              <div class="onboarding-text">
+                <div class="onboarding-item-title">真假热梗 · 懂王冲榜与战绩卡</div>
+                <div class="onboarding-item-desc">辨别真实热梗出处与离谱伪梗陷阱，每连对 10 题升级专属星球；翻车时自动生成你的专属像素星球懂王战绩卡！</div>
+              </div>
+            </div>
+            <div class="onboarding-item">
+              <div class="onboarding-badge">3</div>
+              <div class="onboarding-text">
+                <div class="onboarding-item-title">专属梗码召唤与海报斗图</div>
+                <div class="onboarding-item-desc">每张梗卡拥有唯一梗码（如 MG00008），复制发给群友即可在主页一键召唤同款神梗，还能保存高清带二维码海报。</div>
+              </div>
+            </div>
+          </div>
+          <button class="onboarding-start-btn" id="btn-start-onboarding" type="button">包的！开始冲浪</button>
+        </div>
+      </div>
+      <!-- EXCLUSIVE CARD ID SEARCH / LOOKUP MODAL -->
+      <div class="rank-backdrop lookup-backdrop hidden" id="code-lookup-modal">
+        <div class="rank-sheet lookup-sheet">
+          <div class="rank-head">
+            <div class="rank-title"># 输入梗码 · 召唤神梗卡</div>
+            <button class="rank-close" id="btn-close-lookup" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="lookup-body">
+            <p class="lookup-desc">输入或粘贴好友分享的专属热梗编码（如 <b>MG00008</b>），即可直接弹出对应神梗卡：</p>
+            <div class="lookup-input-wrap">
+              <input
+                type="text"
+                class="lookup-input"
+                id="lookup-code-input"
+                placeholder="输入梗码，如 MG00008"
+                maxlength="60"
+                autocomplete="off"
+              />
+              <button type="button" class="lookup-paste-btn" id="btn-lookup-paste">粘贴</button>
+            </div>
+            <div class="lookup-error hidden" id="lookup-error">未找到对应梗码的卡片，请检查梗码是否正确</div>
+            <div class="lookup-samples">
+              <span class="lookup-sample-label">试试顶流神梗：</span>
+              <button type="button" class="lookup-sample-chip" data-sample="MG00001">MG00001</button>
+              <button type="button" class="lookup-sample-chip" data-sample="MG00008">MG00008</button>
+              <button type="button" class="lookup-sample-chip" data-sample="MG00205">MG00205</button>
+            </div>
+            <button type="button" class="lookup-submit-btn" id="btn-lookup-submit">立即召唤神梗 ▸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FAMICOM BGM JUKEBOX MODAL -->
+      <div class="rank-backdrop bgm-backdrop hidden" id="bgm-modal">
+        <div class="rank-sheet bgm-sheet">
+          <div class="rank-head">
+            <div class="rank-title">♪ 红白机背景音乐</div>
+            <button class="rank-close" id="btn-close-bgm" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="bgm-mode-bar">
+            <span class="bgm-mode-hint">播放顺序</span>
+            <button type="button" class="bgm-loop-pill" id="btn-bgm-loop-mode">🔄 五首顺序循环</button>
+          </div>
+          <div class="rank-list bgm-track-list" id="bgm-track-list"></div>
+        </div>
+      </div>
+
+      <!-- HOME HUB OVERLAY (CRAFT-POLISHED START SCREEN) -->
+      <div class="home-hub" id="home-hub">
+        <div class="home-hub-inner">
+          <!-- Zone 1 (TOP BAR): Compact 3-Stat Capsule + Code Search Pill side-by-side at top! -->
+          <div class="home-top-mini-bar">
+            <div class="home-mini-stats-pill">
+              <span class="hms-item"><span class="px-slot" data-px="book"></span> 图鉴 <b id="home-stat-cards">0</b></span>
+              <i class="hms-dot">·</i>
+              <span class="hms-item is-blue"><span class="px-slot" data-px="planet"></span> <b id="home-stat-lv">LV.0</b></span>
+              <i class="hms-dot">·</i>
+              <span class="hms-item"><span class="px-slot" data-px="trophy"></span> 连胜 <b id="home-stat-streak">0</b></span>
+            </div>
+            <button type="button" class="home-mini-code-btn" id="btn-home-lookup">
+              <span># 编码搜梗</span>
+            </button>
+          </div>
+
+          <!-- Zone 2: Interactive Floating 3-Card Live Pixel Showcase + Logo Title -->
+          <div class="home-hero-zone">
+            <div class="home-card-fan" id="home-card-fan" role="button" tabindex="0" aria-label="切换彩蛋卡面">
+              <div class="fan-mini-card fan-left">
+                <div class="fan-mini-surface">
+                  <div class="fan-mini-scene">
+                    <canvas class="home-live-scene" width="96" height="72" data-cat="cosmos" data-rarity="R" data-seed="FAN-L"></canvas>
+                    <img class="fan-mini-sprite" id="fan-icon-left" alt="" />
+                  </div>
+                  <div class="fan-mini-bar"></div>
+                </div>
+              </div>
+              <div class="fan-mini-card fan-center">
+                <div class="fan-mini-surface">
+                  <div class="fan-mini-scene">
+                    <canvas class="home-live-scene" width="96" height="72" data-cat="history" data-rarity="SSR" data-seed="FAN-C"></canvas>
+                    <img class="fan-mini-sprite" id="fan-icon-center" alt="" />
+                  </div>
+                  <div class="fan-mini-bar is-pink"></div>
+                </div>
+                <i class="fan-spark s-left">✦</i>
+                <i class="fan-spark s-right">✦</i>
+              </div>
+              <div class="fan-mini-card fan-right">
+                <div class="fan-mini-surface">
+                  <div class="fan-mini-scene">
+                    <canvas class="home-live-scene" width="96" height="72" data-cat="nature" data-rarity="SR" data-seed="FAN-R"></canvas>
+                    <img class="fan-mini-sprite" id="fan-icon-right" alt="" />
+                  </div>
+                  <div class="fan-mini-bar is-purple"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="home-hub-brand">
+              <h1 class="home-hub-title" data-text="100000个梗">100000个梗</h1>
+              <div class="home-ticker-pill" id="home-ticker-pill">
+                <span class="home-ticker-dot">✦</span>
+                <span class="home-ticker-text" id="home-ticker-text">哥们，这瓜保熟吗？——鬼畜宇宙万恶之源</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Zone 3 (HERO ENTRY): Prominent, Oversized Dual Mode Portals -->
+          <div class="home-portals-grid">
+            <button type="button" class="home-portal-card portal-planet" id="btn-mode-planet">
+              <div class="home-portal-surface">
+                <span class="home-portal-sheen" aria-hidden="true"></span>
+                <div class="home-portal-scene">
+                  <canvas class="home-live-scene" width="96" height="72" data-cat="bili" data-rarity="R" data-seed="PORTAL-P"></canvas>
+                  <span class="home-portal-chip chip-blue">主线玩法 · 抽爆梗</span>
+                </div>
+                <div class="home-portal-medallion med-blue">
+                  <span class="px-slot" data-px="planet"></span>
+                </div>
+                <div class="home-portal-body">
+                  <div class="home-portal-title">抽象梗星球</div>
+                  <div class="home-portal-desc">优先抽取顶流神梗<br />喂养生草星球进化</div>
+                  <span class="home-portal-cta cta-blue">进入梗星 <i class="cta-arrow">▸</i></span>
+                </div>
+              </div>
+            </button>
+
+            <button type="button" class="home-portal-card portal-tf" id="btn-mode-tf">
+              <div class="home-portal-surface">
+                <span class="home-portal-sheen sheen-delay" aria-hidden="true"></span>
+                <div class="home-portal-scene">
+                  <canvas class="home-live-scene" width="96" height="72" data-cat="abstract" data-rarity="UR" data-seed="PORTAL-TF"></canvas>
+                  <span class="home-portal-chip chip-pink">鉴梗闯关 · 冲榜</span>
+                </div>
+                <div class="home-portal-medallion med-pink">
+                  <svg viewBox="0 0 18 16" width="34" height="30" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#10B981" d="M1 8h2v2H1zM3 10h2v2H3zM5 8h2v2H5zM7 6h2v2H7zM9 4h2v2H9z"/>
+                    <path fill="#FB7299" d="M11 5h2v2h-2zM15 5h2v2h-2zM13 7h2v2h-2zM11 9h2v2h-2zM15 9h2v2h-2z"/>
+                  </svg>
+                </div>
+                <div class="home-portal-body">
+                  <div class="home-portal-title">真假热梗</div>
+                  <div class="home-portal-desc">识破伪梗冲击懂王<br />每10连对进化星球</div>
+                  <span class="home-portal-cta cta-pink">开始鉴梗 <i class="cta-arrow">▸</i></span>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Zone 4 (DEDICATED LEADERBOARD CARD): Live Top-3 True/False Leaderboard Preview -> Click to Expand Full Board! -->
+          <button type="button" class="home-lb-card" id="btn-home-rank" aria-label="展开真假热梗完整排行榜">
+            <div class="home-lb-head">
+              <span class="home-lb-title"><span class="px-slot" data-px="trophy"></span> 真假热梗 · 冲浪懂王榜</span>
+              <span class="home-lb-more">完整榜单 ▸</span>
+            </div>
+            <div class="home-lb-rows" id="home-lb-rows"></div>
+          </button>
+
+          <!-- Zone 5: Clean 3-Column Utility Footer -->
+          <div class="home-footer-row is-three-cols">
+            <button type="button" class="home-util-pill is-music" id="btn-home-music">
+              <span>♪</span>
+              <span id="home-music-label">音乐</span>
+            </button>
+            <button type="button" class="home-util-pill" id="btn-home-sound">
+              <span class="px-slot" data-px="soundOn"></span>
+              <span id="home-sound-label">音效:开</span>
+            </button>
+            <button type="button" class="home-util-pill" id="btn-home-guide">
+              <span>? 说明</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TRUE / FALSE TRIVIA CHALLENGE OVERLAY -->
+      <div class="tf-overlay hidden" id="tf-overlay">
+        <div class="tf-topbar">
+          <button type="button" class="tf-back-btn" id="btn-tf-back">← 主页</button>
+          <div class="tf-stats">
+            <span class="tf-stat-pill">连胜 <b id="tf-streak-num">0</b></span>
+            <span class="tf-stat-pill is-best">最高 <b id="tf-best-num">0</b></span>
+          </div>
+        </div>
+
+        <!-- Planet Orbit Spacer + 10-Streak Constellation Charge Bar -->
+        <div class="tf-planet-dock">
+          <div class="tf-charge-bar">
+            <div class="tf-charge-top">
+              <span class="tf-planet-badge" id="tf-planet-lv">LV.0 生草荒星</span>
+              <span class="tf-charge-hint" id="tf-charge-hint">连对 0/10 升级星球</span>
+            </div>
+            <div class="tf-star-nodes" id="tf-star-nodes" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="tf-stage">
+          <div id="tf-card-slot"></div>
+          <div class="tf-feedback hidden" id="tf-feedback"></div>
+
+          <div class="tf-rank-panel hidden" id="tf-rank-panel">
+            <div class="tf-rank-title">🏆 真假热梗 · 冲浪懂王榜</div>
+            <div class="tf-rank-summary" id="tf-rank-summary"></div>
+            <div class="tf-rank-list" id="tf-rank-list"></div>
+            <button type="button" class="tf-restart-btn" id="btn-tf-restart">再来一局 ▸</button>
+          </div>
+        </div>
+
+        <div class="tf-actions" id="tf-actions">
+          <div class="tf-choice-row">
+            <button type="button" class="tf-judge-card judge-false" id="btn-tf-false" aria-label="假的">
+              <span class="tf-judge-surface">
+                <span class="tf-judge-icon icon-false">
+                  <svg viewBox="0 0 12 12" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#E11D48" d="M2 2h2v2H2zM8 2h2v2H8zM4 4h4v4H4zM2 8h2v2H2zM8 8h2v2H8z"/>
+                  </svg>
+                </span>
+                <span class="tf-judge-texts">
+                  <span class="tf-judge-title">假的</span>
+                  <span class="tf-judge-sub">离谱瞎编伪梗</span>
+                </span>
+              </span>
+            </button>
+
+            <button type="button" class="tf-judge-card judge-true" id="btn-tf-true" aria-label="真的">
+              <span class="tf-judge-surface">
+                <span class="tf-judge-icon icon-true">
+                  <svg viewBox="0 0 14 12" width="20" height="17" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#059669" d="M1 6h2v2H1zM3 8h2v2H3zM5 6h2v2H5zM7 4h2v2H7zM9 2h2v2H9zM11 0h2v2h-2z"/>
+                  </svg>
+                </span>
+                <span class="tf-judge-texts">
+                  <span class="tf-judge-title">真的</span>
+                  <span class="tf-judge-sub">真实热梗出处</span>
+                </span>
+              </span>
+            </button>
+          </div>
+          <button type="button" class="tf-end-btn" id="btn-tf-end">结束答题</button>
+        </div>
+      </div>
+
+      <!-- TRUE / FALSE AUTO-GENERATED RUN SETTLEMENT HONOR CARD OVERLAY -->
+      <div class="rank-backdrop tf-honor-backdrop hidden" id="tf-honor-modal">
+        <div class="tf-honor-wrap">
+          <div id="tf-honor-card-slot"></div>
+          <div class="tf-honor-actions">
+            <div class="tf-honor-main-btns">
+              <button type="button" class="tf-honor-btn is-share" id="btn-tf-honor-share">📤 保存 / 分享卡片</button>
+              <button type="button" class="tf-honor-btn is-retry" id="btn-tf-honor-retry">再来一局 ▸</button>
+            </div>
+            <div class="tf-honor-sub-btns">
+              <button type="button" class="tf-honor-link" id="btn-tf-honor-rank">🏆 查看排行榜</button>
+              <span class="tf-honor-dot">·</span>
+              <button type="button" class="tf-honor-link" id="btn-tf-honor-close">返回查看解析</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      if (new URLSearchParams(location.search).get('reset') === '1') {
+        try { localStorage.clear(); } catch {}
+        history.replaceState(null, '', location.pathname);
+      }
+    </script>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
